@@ -4,7 +4,7 @@ description: Migration guide from Jupiter Metis (v1) or Ultra to Swap API v2. Us
 license: MIT
 metadata:
   author: jup-ag
-  version: "1.1.0"
+  version: "1.2.0"
 tags:
   - jupiter
   - swap-migration
@@ -70,8 +70,6 @@ Each path has a dedicated example with before/after code, parameter mappings, an
 ## Sunset
 
 Remove this skill once Jupiter decommissions the v1 (`/swap/v1`) endpoints and the Ultra (`ultra-api.jup.ag`) domain. At that point all integrations will already be on v2.
-
-**Review by**: 2026-09-01 — check if v1/Ultra endpoints have been decommissioned.
 
 ## References
 

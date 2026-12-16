@@ -61,16 +61,17 @@ Common error codes: `INVALID_TOKEN_ID`, `UNAUTHORIZED` (missing or invalid API k
 
 ## GET /tokens/v2/verify/express/craft-txn
 
-Creates the unsigned 1000 JUP payment transaction used by the submission flow.
+Creates the unsigned payment transaction worth 1000 JUP used by the submission flow. By default it is a direct JUP transfer; with `paymentCurrency` set to `SOL`, `USDC` or `JUPUSD` it is a swap sized to yield at least 1000 JUP.
 
 ```http
-GET https://api.jup.ag/tokens/v2/verify/express/craft-txn?senderAddress={walletAddress}
+GET https://api.jup.ag/tokens/v2/verify/express/craft-txn?senderAddress={walletAddress}&paymentCurrency=JUP
 x-api-key: {API_KEY}
 ```
 
 | Param | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `senderAddress` | string | Yes | Wallet that will pay 1000 JUP |
+| `senderAddress` | string | Yes | Wallet that will sign and pay |
+| `paymentCurrency` | string | No | Token symbol, not a mint address: `JUP` (default, direct transfer), `SOL`, `USDC`, or `JUPUSD` (swapped to 1000 JUP). Use the same value on execute. |
 
 **Response**
 
@@ -117,12 +118,17 @@ The `transaction` value is unsigned. Verify it locally before signing.
 | `code` | number | `0` = success, non-zero = error (see error codes below) |
 | `error` | string? | Human-readable error message. Only present when `code` is non-zero |
 | `gasless` | boolean | `true` if Jupiter covers SOL gas fees and collects fees in the transferred token instead |
+| `inputMint` | string? | Non-JUP paths only. Input token mint |
+| `inputDecimals` | number? | Non-JUP paths only. Input token decimals |
+| `quotedInputAmount` | string? | Non-JUP paths only. Atomic input amount for the swap, sized to yield at least 1000 JUP. **Pass as `paymentAmount` on execute** |
+| `maxInputAmount` | string? | Non-JUP paths only. Maximum atomic input amount; equal to `quotedInputAmount` on the current swap flow |
 
 **Transaction verification before signing:**
 
 - `receiverAddress` must be `8gMBNeKwXaoNi9bhbVUWFt4Uc5aobL9PeYMXfYDMePE2` (Jupiter burn multisig)
 - `mint` must be `JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN`
-- `amount` must be `1000000000` (1000 JUP at 6 decimals)
+- `amount` must be `1000000000` (1000 JUP at 6 decimals) on the JUP path; on SOL/USDC/JUPUSD swap paths it must be at least `1000000000`
+- on non-JUP paths, show the user `quotedInputAmount` (in `inputMint` units) before signing
 - `expireAt` must be in the future — if expired, re-call `craft-txn`
 
 **Error responses:**
@@ -136,7 +142,7 @@ When the response is HTTP 200 but `code` is non-zero, the craft succeeded at the
 | Code | Source | Meaning | Action |
 | --- | --- | --- | --- |
 | `0` | — | Success | Sign and submit via `/execute` |
-| `1` | Taker state | Insufficient token balance | Prompt user to acquire more JUP |
+| `1` | Taker state | Insufficient token balance | Prompt user to acquire more of the payment currency |
 | `2` | Taker state | Insufficient SOL for gas (< 0.01 SOL) | Prompt user to top up SOL |
 | `3` | Taker state | Transfer amount too small for gasless (must be ≥ 10x fee) | Increase amount or add SOL for gas |
 | `1001` | System program | Account does not have enough SOL | Top up SOL |
@@ -183,6 +189,9 @@ x-api-key: {API_KEY}
 | `senderTwitterHandle` | string | No | The skill accepts `@handle`, bare `handle`, or `https://x.com/handle`, then normalizes to `https://x.com/{handle}` before execute. |
 | `description` | string | Yes for verification flow | Token description. For metadata-only execute, send `""` if the user did not provide one. |
 | `tokenMetadata` | object | No | Optional metadata payload forwarded to the execute route |
+| `paymentCurrency` | string | No | `JUP` (default), `SOL`, `USDC`, or `JUPUSD`. Must match the value used on `craft-txn` |
+| `paymentAmount` | string | Required when `paymentCurrency` is not `JUP` | The craft response's `quotedInputAmount` |
+| `jupOutputAmount` | string | No | The craft response's `amount`. Recommended on non-JUP paths |
 
 **Response**
 
@@ -318,4 +327,4 @@ All fields other than `tokenId` are optional and may be `string`, `boolean`, or 
 ## Validation Notes
 
 - Solana addresses must be valid public keys
-- The submission cost is 1000 JUP, represented as `1000000000` base units with 6 decimals
+- The submission cost is 1000 JUP, represented as `1000000000` base units with 6 decimals. It can be paid in JUP, or in SOL, USDC or JUPUSD swapped to 1000 JUP

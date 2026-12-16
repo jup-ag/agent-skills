@@ -6,8 +6,10 @@
 > automatically.
 >
 > Trigger v2 requires **dual-auth**: the `x-api-key` header (handled by `jupiterFetch`)
-> plus a JWT `Authorization: Bearer <token>` for authenticated endpoints. The JWT is
-> obtained via a challenge-response flow and lasts 24 hours. JWT expiry does NOT cancel
+> plus a JWT `Authorization: Bearer <accessToken>` for authenticated endpoints. Tokens are
+> obtained via a challenge-response flow with `authMode: 'access_refresh'`: a 15-minute
+> `accessToken` plus a rotating `refreshToken` (renew via `/auth/refresh`). The legacy
+> `access_only` mode (single 24h token) is deprecated. Token expiry does NOT cancel
 > open orders — they continue executing independently.
 >
 > Order placement requires a **vault + deposit pre-step**: funds are deposited into a
@@ -27,9 +29,11 @@ const wallet = Keypair.fromSecretKey(bs58.decode(process.env.WALLET_PRIVATE_KEY!
 const SOL_MINT  = 'So11111111111111111111111111111111111111112';
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 
-// ─── Step 1: Authenticate — get JWT via challenge-response ───────────────────
+// ─── Step 1: Authenticate — get tokens via challenge-response ────────────────
 
-async function getJwt(): Promise<string> {
+type AuthTokens = { accessToken: string; refreshToken: string; expiresAt: string };
+
+async function getJwt(): Promise<AuthTokens> {
   // 1a. Request a challenge
   const { challenge } = await jupiterFetch<{ type: string; challenge: string }>(
     '/trigger/v2/auth/challenge',
@@ -50,8 +54,8 @@ async function getJwt(): Promise<string> {
   );
   const signatureBase58 = bs58.encode(signature);
 
-  // 1c. Verify — returns a 24-hour JWT
-  const { token } = await jupiterFetch<{ token: string }>(
+  // 1c. Verify — access_refresh returns a 15-minute accessToken + rotating refreshToken
+  return jupiterFetch<AuthTokens>(
     '/trigger/v2/auth/verify',
     {
       method: 'POST',
@@ -60,11 +64,20 @@ async function getJwt(): Promise<string> {
         type: 'message',
         walletPubkey: wallet.publicKey.toBase58(),
         signature: signatureBase58,
+        authMode: 'access_refresh',
       }),
     }
   );
+}
 
-  return token;
+// 1d. Refresh before expiresAt. The refresh token rotates: replace BOTH stored tokens.
+// If /auth/refresh returns 401 (expired, revoked or reused), call getJwt() again.
+async function refreshJwt(refreshToken: string): Promise<AuthTokens> {
+  return jupiterFetch<AuthTokens>('/trigger/v2/auth/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  });
 }
 
 // ─── Step 2: Deposit into vault ──────────────────────────────────────────────
@@ -186,7 +199,7 @@ async function cancelOrder(jwt: string, orderId: string) {
 // ─── Usage ───────────────────────────────────────────────────────────────────
 
 async function main() {
-  const jwt = await getJwt();
+  const { accessToken: jwt } = await getJwt(); // store refreshToken too; call refreshJwt() before expiresAt
 
   const order = await createLimitOrder(jwt);
   console.log('Order created:', order.id, 'tx:', order.txSignature);

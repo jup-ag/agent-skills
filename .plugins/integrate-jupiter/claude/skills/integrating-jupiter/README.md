@@ -9,13 +9,11 @@ Skills for AI coding agents in the Jupiter ecosystem.
 | Category | Description |
 |----------|-------------|
 | Swap API v2 | Flagship swap API with managed transaction landing, gasless support, and multi-router competition — recommended for most use cases |
-| Lend | Deposit and withdraw assets to earn yield via `@jup-ag/lend` SDK |
+| Lend | Earn (deposit/withdraw for yield) and Borrow (collateralised positions) via REST API or `@jup-ag/lend` SDK |
 | Perps | Perpetual futures trading (on-chain Anchor program, REST API WIP) |
-| Trigger | Limit orders with price conditions |
-| Recurring | Dollar-cost averaging (DCA) strategies |
+| Trigger | Limit orders with price conditions (single, OCO, OTOCO) and DCA orders |
 | Token | Token metadata, search, shield warnings, and organic scoring |
 | Price | Real-time and historical pricing (v3) |
-| Portfolio | DeFi wallet positions across protocols |
 | Prediction Markets | Binary outcome markets with JupUSD |
 | Send | Token transfers via invite links |
 | Studio | Token creation with Dynamic Bonding Curves |
