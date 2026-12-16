@@ -21,7 +21,7 @@ Checks whether a token can enter the public verification flow and whether the ex
 ```http
 GET https://api.jup.ag/tokens/v2/verify/express/check-eligibility?tokenId={tokenId}
 x-api-key: {API_KEY}
-x-client-platform: jupiter.skills.jupiter-vrfd
+x-client-platform: devtools.skills.jupiter-vrfd
 ```
 
 | Param | Type | Required | Notes |
@@ -67,7 +67,7 @@ Creates the unsigned 1000 JUP payment transaction used by the submission flow.
 ```http
 GET https://api.jup.ag/tokens/v2/verify/express/craft-txn?senderAddress={walletAddress}
 x-api-key: {API_KEY}
-x-client-platform: jupiter.skills.jupiter-vrfd
+x-client-platform: devtools.skills.jupiter-vrfd
 ```
 
 | Param | Type | Required | Notes |
@@ -159,7 +159,7 @@ Submits the signed transaction and creates the verification request, metadata up
 POST https://api.jup.ag/tokens/v2/verify/express/execute
 Content-Type: application/json
 x-api-key: {API_KEY}
-x-client-platform: jupiter.skills.jupiter-vrfd
+x-client-platform: devtools.skills.jupiter-vrfd
 ```
 
 **Request body**
