@@ -57,7 +57,7 @@ const quote = await fetch(
       amount: "100000000",
       slippageBps: "50",
     }),
-  { headers: { "x-api-key": API_KEY } },
+  { headers: { "x-api-key": API_KEY, "x-client-platform": "devtools.skills.jupiter-swap-migration" } },
 ).then(r => r.json());
 
 // Call 2: Get swap instructions
@@ -68,6 +68,7 @@ const instructions = await fetch(
     headers: {
       "Content-Type": "application/json",
       "x-api-key": API_KEY,
+      "x-client-platform": "devtools.skills.jupiter-swap-migration",
     },
     body: JSON.stringify({
       quoteResponse: quote,
@@ -95,7 +96,7 @@ const build = await fetch(
       taker: walletAddress,  // was userPublicKey
       slippageBps: "50",
     }),
-  { headers: { "x-api-key": API_KEY } },
+  { headers: { "x-api-key": API_KEY, "x-client-platform": "devtools.skills.jupiter-swap-migration" } },
 ).then(r => r.json());
 
 // Build transaction from instructions...

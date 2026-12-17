@@ -18,13 +18,13 @@ const order = await fetch(`${BASE_URL}/order?` + new URLSearchParams({
   outputMint: USDC_MINT,
   amount: "100000000",
   taker: walletAddress,
-}), { headers: { "x-api-key": API_KEY } }).then(r => r.json());
+}), { headers: { "x-api-key": API_KEY, "x-client-platform": "devtools.skills.jupiter-swap-migration" } }).then(r => r.json());
 
 // ... sign transaction ...
 
 const result = await fetch(`${BASE_URL}/execute`, {
   method: "POST",
-  headers: { "Content-Type": "application/json", "x-api-key": API_KEY },
+  headers: { "Content-Type": "application/json", "x-api-key": API_KEY, "x-client-platform": "devtools.skills.jupiter-swap-migration" },
   body: JSON.stringify({ signedTransaction, requestId: order.requestId }),
 }).then(r => r.json());
 ```
@@ -39,13 +39,13 @@ const order = await fetch(`${BASE_URL}/order?` + new URLSearchParams({
   outputMint: USDC_MINT,
   amount: "100000000",
   taker: walletAddress,
-}), { headers: { "x-api-key": API_KEY } }).then(r => r.json());
+}), { headers: { "x-api-key": API_KEY, "x-client-platform": "devtools.skills.jupiter-swap-migration" } }).then(r => r.json());
 
 // ... sign transaction ...
 
 const result = await fetch(`${BASE_URL}/execute`, {
   method: "POST",
-  headers: { "Content-Type": "application/json", "x-api-key": API_KEY },
+  headers: { "Content-Type": "application/json", "x-api-key": API_KEY, "x-client-platform": "devtools.skills.jupiter-swap-migration" },
   body: JSON.stringify({ signedTransaction, requestId: order.requestId }),
 }).then(r => r.json());
 ```

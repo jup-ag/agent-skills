@@ -4,7 +4,7 @@ description: Use when a user mentions Jupiter token verification, VRFD eligibili
 license: MIT
 metadata:
   author: jup-ag
-  version: "1.0.1"
+  version: "1.0.2"
 tags:
   - jupiter
   - jup-ag
@@ -20,6 +20,7 @@ This skill routes agents through the public Jupiter token-verification flow for 
 
 **Base URL**: `https://api.jup.ag`
 **Auth**: `x-api-key` from [developers.jup.ag](https://developers.jup.ag/) (required)
+**Client tag**: send `x-client-platform: devtools.skills.jupiter-vrfd` on Jupiter API calls so Jupiter can see usage built with this skill
 **Cost**: 1000 JUP
 
 ## Use/Do Not Use

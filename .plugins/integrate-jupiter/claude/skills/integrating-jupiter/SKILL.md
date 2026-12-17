@@ -4,7 +4,7 @@ description: Comprehensive guidance for integrating Jupiter APIs (Swap, Lend, Pe
 license: MIT
 metadata:
   author: jup-ag
-  version: "1.2.0"
+  version: "1.2.1"
 tags:
   - jupiter
   - jup-ag
@@ -40,6 +40,7 @@ Single skill for all Jupiter APIs, optimized for fast routing and deterministic 
 
 **Base URL**: `https://api.jup.ag`
 **Auth**: `x-api-key` from [developers.jup.ag](https://developers.jup.ag/) (**required for Jupiter REST endpoints**)
+**Client tag**: send `x-client-platform: devtools.skills.integrating-jupiter` on Jupiter API calls so Jupiter can see usage built with this skill
 
 ## Use/Do Not Use
 
@@ -63,7 +64,7 @@ import { Connection, Keypair, VersionedTransaction } from '@solana/web3.js';
 const API_KEY = process.env.JUPITER_API_KEY!;  // from developers.jup.ag
 if (!API_KEY) throw new Error('Missing JUPITER_API_KEY');
 const BASE = 'https://api.jup.ag';
-const headers = { 'x-api-key': API_KEY };
+const headers = { 'x-api-key': API_KEY, 'x-client-platform': 'devtools.skills.integrating-jupiter' };
 
 async function jupiterFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
