@@ -20,6 +20,7 @@ This skill routes agents through the public Jupiter token-verification flow for 
 
 **Base URL**: `https://api.jup.ag`
 **Auth**: `x-api-key` from [developers.jup.ag](https://developers.jup.ag/) (required)
+**Client tag**: send `x-client-platform: devtools.skills.jupiter-vrfd` on Jupiter API calls so Jupiter can see usage built with this skill
 **Cost**: 1000 JUP. Pay in JUP directly (default), or set `paymentCurrency` to `SOL`, `USDC` or `JUPUSD` to swap to 1000 JUP; non-JUP payments must pass the craft response's `quotedInputAmount` as `paymentAmount` on execute.
 
 ## Use/Do Not Use

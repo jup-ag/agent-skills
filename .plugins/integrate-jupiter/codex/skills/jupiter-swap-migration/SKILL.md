@@ -20,6 +20,7 @@ Migrate existing Jupiter swap integrations from **Metis (v1)** or **Ultra** to t
 
 **Target Base URL**: `https://api.jup.ag/swap/v2`
 **Auth**: `x-api-key` from [developers.jup.ag](https://developers.jup.ag/) (unchanged)
+**Client tag**: send `x-client-platform: devtools.skills.jupiter-swap-migration` on Jupiter API calls so Jupiter can see usage built with this skill
 
 ## Use/Do Not Use
 

@@ -15,7 +15,7 @@ const API_KEY = process.env.JUPITER_API_KEY!; // from developers.jup.ag
 async function jupiterFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
-    headers: { 'x-api-key': API_KEY, ...init?.headers },
+    headers: { 'x-api-key': API_KEY, 'x-client-platform': 'devtools.skills.jupiter-vrfd', ...init?.headers },
   });
   if (!res.ok) {
     const body = await res.text();

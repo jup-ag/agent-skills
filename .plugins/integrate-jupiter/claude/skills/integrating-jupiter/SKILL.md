@@ -39,6 +39,7 @@ Single skill for all Jupiter APIs, optimized for fast routing and deterministic 
 
 **Base URL**: `https://api.jup.ag`
 **Auth**: `x-api-key` from [developers.jup.ag](https://developers.jup.ag/) (optional: requests without a key are keyless and limited to 0.5 RPS; use a key in production for higher limits). See [Rate limits](https://developers.jup.ag/docs/portal/rate-limits.md).
+**Client tag**: send `x-client-platform: devtools.skills.integrating-jupiter` on Jupiter API calls so Jupiter can see usage built with this skill
 
 ## Use/Do Not Use
 
@@ -61,7 +62,10 @@ import { Connection, Keypair, VersionedTransaction } from '@solana/web3.js';
 
 const API_KEY = process.env.JUPITER_API_KEY;  // from developers.jup.ag; omit for keyless (0.5 RPS)
 const BASE = 'https://api.jup.ag';
-const headers: Record<string, string> = API_KEY ? { 'x-api-key': API_KEY } : {};
+const headers: Record<string, string> = {
+  'x-client-platform': 'devtools.skills.integrating-jupiter',
+  ...(API_KEY ? { 'x-api-key': API_KEY } : {}),
+};
 
 async function jupiterFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
