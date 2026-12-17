@@ -27,7 +27,7 @@ claude --plugin-dir ./.plugins/integrate-jupiter/claude
 
 ## Included Skills
 
-- **integrating-jupiter** — Comprehensive guide for all Jupiter APIs (Swap, Lend, Perps, Trigger, Recurring, Tokens, Price, Portfolio, etc.)
+- **integrating-jupiter** — Comprehensive guide for all Jupiter APIs (Swap, Lend, Perps, Trigger, Tokens, Price, Prediction Markets, etc.)
 - **jupiter-lend** — Deep SDK-level integration for Jupiter Lend earn, borrow, vaults, and jlTokens
 - **jupiter-swap-migration** — Migration guide from Metis (v1) or Ultra to Swap API v2
 

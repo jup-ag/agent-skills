@@ -4,7 +4,7 @@ description: Use when a user mentions Jupiter token verification, VRFD eligibili
 license: MIT
 metadata:
   author: jup-ag
-  version: "1.0.2"
+  version: "1.1.0"
 tags:
   - jupiter
   - jup-ag
@@ -21,7 +21,7 @@ This skill routes agents through the public Jupiter token-verification flow for 
 **Base URL**: `https://api.jup.ag`
 **Auth**: `x-api-key` from [developers.jup.ag](https://developers.jup.ag/) (required)
 **Client tag**: send `x-client-platform: devtools.skills.jupiter-vrfd` on Jupiter API calls so Jupiter can see usage built with this skill
-**Cost**: 1000 JUP
+**Cost**: 1000 JUP. Pay in JUP directly (default), or set `paymentCurrency` to `SOL`, `USDC` or `JUPUSD` to swap to 1000 JUP; non-JUP payments must pass the craft response's `quotedInputAmount` as `paymentAmount` on execute.
 
 ## Use/Do Not Use
 
@@ -46,7 +46,7 @@ Do not use when:
 | User intent               | Endpoint                                                             | Method |
 | ------------------------- | -------------------------------------------------------------------- | ------ |
 | Check eligibility         | `/tokens/v2/verify/express/check-eligibility?tokenId={TOKEN_ID}`     | `GET`  |
-| Craft payment transaction | `/tokens/v2/verify/express/craft-txn?senderAddress={SENDER_ADDRESS}` | `GET`  |
+| Craft payment transaction | `/tokens/v2/verify/express/craft-txn?senderAddress={SENDER_ADDRESS}&paymentCurrency={JUP\|SOL\|USDC\|JUPUSD}` | `GET`  |
 | Sign and execute payment  | `/tokens/v2/verify/express/execute`                                  | `POST` |
 
 ## Eligibility Decision Matrix
@@ -84,5 +84,5 @@ For execute requests in constrained agent environments:
 
 - **Jupiter Burn Multisig**: `8gMBNeKwXaoNi9bhbVUWFt4Uc5aobL9PeYMXfYDMePE2`
 - **JUP Token Mint**: `JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN`
-- **Jupiter Docs**: [developers.jup.ag](https://developers.jup.ag)
+- **Jupiter Docs**: [developers.jup.ag](https://developers.jup.ag) | [Express verification](https://developers.jup.ag/docs/tokens/verification.md) | [OpenAPI](https://developers.jup.ag/docs/openapi-spec/tokens/v2/verification.yaml)
 - **Jupiter Verified**: [verified.jup.ag](https://verified.jup.ag)

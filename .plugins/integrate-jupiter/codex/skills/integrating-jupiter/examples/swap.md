@@ -40,11 +40,14 @@ async function swapSolToUsdc(amountLamports: number) {
     mode?: string;
     feeBps?: number;
     feeMint?: string;
-    error?: string;
+    errorCode?: number;     // present when transaction is ""
+    errorMessage?: string;  // present when transaction is ""
   }>(`/swap/v2/order?${params}`);
 
-  if (order.error || !order.transaction) {
-    throw new Error(`Order error: ${order.error ?? 'no transaction returned (is taker set?)'}`);
+  // transaction is "" when the router quoted but could not build a tx (match on router + errorCode),
+  // and null when taker is omitted
+  if (!order.transaction) {
+    throw new Error(`Order error [${order.router}] ${order.errorCode ?? ''}: ${order.errorMessage ?? 'no transaction returned (is taker set?)'}`);
   }
 
   // 2. Sign the transaction

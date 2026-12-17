@@ -1,6 +1,6 @@
 ---
 name: jupiter-lend
-version: 0.1.3
+version: 0.2.0
 description: Interact with Jupiter Lend Protocol. Read-only SDK (@jup-ag/lend-read) for querying liquidity pools, lending markets (jlTokens), and vaults. Write SDK (@jup-ag/lend) for lending (deposit/withdraw) and vault operations (deposit collateral, borrow, repay, manage positions).
 homepage: https://jup.ag/lend
 metadata:
@@ -358,6 +358,8 @@ The Jupiter Lend Build Kit offers developer components, powerful utilities, and 
 - **Earn**: [overview](https://developers.jup.ag/docs/lend/earn), [deposit](https://developers.jup.ag/docs/lend/earn/deposit), [withdraw](https://developers.jup.ag/docs/lend/earn/withdraw), [read data](https://developers.jup.ag/docs/lend/earn/read-data)
 - **Wallet integrations (Privy)**: [Earn with Privy](https://developers.jup.ag/docs/lend/wallets/privy-earn), [Borrow with Privy](https://developers.jup.ag/docs/lend/wallets/privy-borrow)
 - **Borrow**: [overview](https://developers.jup.ag/docs/lend/borrow), [create position](https://developers.jup.ag/docs/lend/borrow/create-position), [deposit](https://developers.jup.ag/docs/lend/borrow/deposit), [borrow](https://developers.jup.ag/docs/lend/borrow/borrow), [repay](https://developers.jup.ag/docs/lend/borrow/repay), [withdraw](https://developers.jup.ag/docs/lend/borrow/withdraw), [combined operate](https://developers.jup.ag/docs/lend/borrow/combined), [liquidate](https://developers.jup.ag/docs/lend/borrow/liquidation), [read vault data](https://developers.jup.ag/docs/lend/borrow/read-vault-data)
+- **Lend AMM**: [overview](https://developers.jup.ag/docs/lend/dex), [TypeScript SDK](https://developers.jup.ag/docs/lend/dex/typescript), [API](https://developers.jup.ag/docs/lend/dex/api), [CPI](https://developers.jup.ag/docs/lend/dex/cpi), [errors](https://developers.jup.ag/docs/lend/dex/errors)
+- **Lend Referral** (branded xToken wrappers over Earn markets): [overview](https://developers.jup.ag/docs/lend/referral), [fees](https://developers.jup.ag/docs/lend/referral/fees), [SDK](https://developers.jup.ag/docs/lend/referral/sdk), [deposits and withdrawals](https://developers.jup.ag/docs/lend/referral/deposits-and-withdrawals), [manage wrapper](https://developers.jup.ag/docs/lend/referral/manage-wrapper), [reference](https://developers.jup.ag/docs/lend/referral/reference)
 - **Flashloan**: [overview](https://developers.jup.ag/docs/lend/flashloan), [execute](https://developers.jup.ag/docs/lend/flashloan/execute)
 - **Advanced**: [advanced/multiply](https://developers.jup.ag/docs/lend/advanced/multiply), [advanced/unwind](https://developers.jup.ag/docs/lend/advanced/unwind), [advanced/repay-withdraw-collateral](https://developers.jup.ag/docs/lend/advanced/repay-with-collateral-max-withdraw), [advanced/vault-swap](https://developers.jup.ag/docs/lend/advanced/vault-swap), [advanced/utilization-after-deposit](https://developers.jup.ag/docs/lend/advanced/utilization-after-deposit), [advanced/native-staked-vault/overview](https://developers.jup.ag/docs/lend/advanced/native-staked-vault), [advanced/native-staked-vault/deposit](https://developers.jup.ag/docs/lend/advanced/native-staked-vault/deposit), [advanced/native-staked-vault/withdraw](https://developers.jup.ag/docs/lend/advanced/native-staked-vault/withdraw)
 - **Liquidity**: [liquidity/analytics](https://developers.jup.ag/docs/lend/liquidity/analytics)
@@ -570,8 +572,8 @@ main().catch(console.error);
 ## API Documentation
 
 - **Jupiter Lend Overview**: [developers.jup.ag/docs/lend](https://developers.jup.ag/docs/lend)
-- **Lend API (Earn)**: [api-reference/lend/earn](https://developers.jup.ag/api-reference/lend/earn) | REST API for Earn operations (deposit/withdraw/mint/redeem, tokens, positions, earnings)
-- **Lend API (Borrow)**: *(Coming Soon)*
+- **Lend API (Earn)**: [Earn API](https://developers.jup.ag/docs/lend/earn/api) | [API reference](https://developers.jup.ag/docs/api-reference/lend/earn/deposit) | REST API for Earn operations (deposit/withdraw/mint/redeem, tokens, positions, earnings)
+- **Lend API (Borrow, Beta)**: [Borrow API](https://developers.jup.ag/docs/lend/borrow/api) | [API reference](https://developers.jup.ag/docs/api-reference/lend/borrow/vaults) | REST API for borrow vaults, positions, and `operate` (create position, deposit, borrow, repay, withdraw)
 
 ## SDKs
 
@@ -594,3 +596,5 @@ main().catch(console.error);
 | Vaults(Borrow)            | `jupr81YtYssSyPt8jbnGuiWon5f6x9TcDEFxYe3Bdzi` |
 | Oracle                    | `jupnw4B6Eqs7ft6rxpzYLJZYSnrpRgPcr589n5Kv4oc` |
 | Flashloan                 | `jupgfSgfuAXv4B6R2Uxu85Z1qdzgju79s6MfZekN6XS` |
+| Lend AMM                  | `jupZ4m2GqUCJ5iueMfzQf8khFfH31d4XAQt3RzCT9Vd` |
+| Lend Referral             | `LrefWFcNXGnLxnQUdKmuJ1U3fUrFBdNkm6xCfVfWwQW` |
