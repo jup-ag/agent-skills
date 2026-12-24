@@ -4,7 +4,7 @@ description: Comprehensive guidance for integrating Jupiter APIs (Swap, Lend, Pe
 license: MIT
 metadata:
   author: jup-ag
-  version: "1.3.0"
+  version: "1.4.0"
 tags:
   - jupiter
   - jup-ag
@@ -67,6 +67,13 @@ const headers: Record<string, string> = {
   ...(API_KEY ? { 'x-api-key': API_KEY } : {}),
 };
 
+// Jupiter's transaction landing endpoint: a full Solana RPC whose sendTransaction lands through Jupiter.
+// It needs your API key and takes no tip. Use it for reads too, or keep your own RPC for reads.
+const connection = new Connection('https://solana.mainnet.jup.ag', {
+  commitment: 'confirmed',
+  httpHeaders: API_KEY ? { 'x-api-key': API_KEY } : undefined,
+});
+
 async function jupiterFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
@@ -91,7 +98,7 @@ async function jupiterFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
-// Sign and send any Jupiter transaction
+// Sign, simulate and send a base64 transaction that a Jupiter API returns for you to send (Lend, Send, ...)
 async function signAndSend(
   txBase64: string,
   wallet: Keypair,
@@ -100,13 +107,25 @@ async function signAndSend(
 ): Promise<string> {
   const tx = VersionedTransaction.deserialize(Buffer.from(txBase64, 'base64'));
   tx.sign([wallet, ...additionalSigners]);
-  const sig = await connection.sendRawTransaction(tx.serialize(), {
-    maxRetries: 0,
-    skipPreflight: true,
-  });
-  return sig;
+  // solana.mainnet.jup.ag runs no preflight: a failing transaction still lands and pays its fee
+  const sim = await connection.simulateTransaction(tx);
+  if (sim.value.err) {
+    throw { code: 'SIMULATION_FAILED', err: sim.value.err, logs: sim.value.logs };
+  }
+  return connection.sendRawTransaction(tx.serialize());
 }
 ```
+
+### Sending Transactions
+
+Flows with their own submit endpoint keep using it: Swap `/order` (`POST /swap/v2/execute`), Trigger, Prediction Markets and Studio (`/dbc-pool/submit`). Every other transaction you sign (Lend, Send, `/build` swaps, your own) goes to `sendTransaction` on `https://solana.mainnet.jup.ag`, with the API key in `x-api-key`. Jupiter lands it through the same infrastructure as `/execute`. There's no tip: set a priority fee as usual.
+
+- The endpoint skips preflight and ignores `skipPreflight: false`. Simulate first, as `signAndSend` does.
+- It's a full Solana RPC: `getLatestBlockhash`, `simulateTransaction` and `getSignatureStatuses` work, so one connection covers the whole flow.
+- Base58 is the default encoding. Raw JSON-RPC calls with a base64 transaction must pass `{ "encoding": "base64" }` (web3.js `sendRawTransaction` already does).
+- `401` = invalid key. `403 API key does not have access to this endpoint` = the key has its own permission list without `solana.mainnet.jup.ag`; add it in the key's **Manage Permissions**.
+- Replaces `tx.jup.ag` and `api.jup.ag/tx/v1/submit`, which are being retired and needed a 0.001 SOL tip.
+- Refs: [Transaction Submission](https://developers.jup.ag/docs/transaction/submit.md)
 
 ## Token Amounts & Decimals
 
@@ -122,7 +141,7 @@ Every Jupiter `amount` field is in the token's **smallest unit (raw integer)** â
 |---|---|---|
 | Swap/quote | [Swap](#swap) | `GET /swap/v2/order` -> sign -> `POST /swap/v2/execute` |
 | Lend/earn/yield | [Lend](#lend) | `POST /lend/v1/earn/deposit` or `/withdraw` |
-| Borrow (collateralised) | [Lend](#lend) | `GET /lend/v1/borrow/vaults` -> `POST /lend/v1/borrow/operate` -> sign -> send to RPC |
+| Borrow (collateralised) | [Lend](#lend) | `GET /lend/v1/borrow/vaults` -> `POST /lend/v1/borrow/operate` -> sign -> [send](#sending-transactions) |
 | Leverage/perps | [Perps](#perps) | On-chain via Anchor IDL (no REST API yet) |
 | Limit orders | [Trigger](#trigger-limit-orders) | JWT auth -> `POST /trigger/v2/orders/price` |
 | DCA/recurring buys | [DCA (Trigger V2)](#dca-trigger-v2) | JWT auth -> `POST /trigger/v2/deposit/craft` (`orderType: "dca"`) -> sign -> `POST /trigger/v2/orders/dca` |
@@ -130,7 +149,7 @@ Every Jupiter `amount` field is in the token's **smallest unit (raw integer)** â
 | Token verification/metadata update | Use `jupiter-vrfd` skill | Defer â€” not handled by this skill |
 | Price lookup | [Price](#price) | `GET /price/v3?ids={mints}` |
 | Prediction market integration | [Prediction Markets](#prediction-markets) | `GET /prediction/v1/events` -> `POST /prediction/v1/orders` |
-| Invite send/clawback | [Send](#send) | `POST /send/v1/craft-send` -> sign -> send to RPC |
+| Invite send/clawback | [Send](#send) | `POST /send/v1/craft-send` -> sign -> [send](#sending-transactions) |
 | Token creation/fees | [Studio](#studio) | `POST /studio/v1/dbc-pool/create-tx` -> upload -> submit |
 | Vesting/distribution | [Lock](#lock) | On-chain program `LocpQgucEQHbqNABEYvBvwoxCPsSbG91A1QaQhQQqjn` |
 | DEX/RFQ integration | [Routing](#routing) | Choose DEX (AMM trait) vs RFQ (webhook) path |
@@ -154,7 +173,7 @@ Use each block as a minimal execution contract. Fetch the linked refs for full r
   - `/order` can quote a price but fail to build a transaction: `transaction` is then `""` (empty string) and `errorCode` + `errorMessage` explain why. Check `!order.transaction` and match on `router` + `errorCode` (codes differ per router); do not match on `errorMessage` text. `transaction` is `null` only when `taker` is omitted.
   - Split order/execute in code and logging. Re-quote before execution when conditions may have changed.
   - Routing impact of optional params: `referralAccount` + `referralFee` restrict nothing (all four routers remain); `payer` (integrator gasless, set to a wallet other than `taker`) and `receiver` each disable Dflow and OKX, while Metis and JupiterZ still compete; `excludeRouters=jupiterz` disables JupiterZ only. `receiver` must differ from `taker`.
-  - `/build` transactions cannot use `/execute` â€” self-manage via RPC.
+  - `/build` transactions cannot use `/execute`. Simulate, then send them with `sendTransaction` on `https://solana.mainnet.jup.ag` (see [Sending Transactions](#sending-transactions)) or your own RPC.
 - **Migrating from an older integration?** Use the `jupiter-swap-migration` skill.
 - Refs: [Overview](https://developers.jup.ag/docs/swap/index.md) | [Order & Execute](https://developers.jup.ag/docs/swap/order-and-execute.md) | [Build](https://developers.jup.ag/docs/swap/build/index.md) | [Gasless](https://developers.jup.ag/docs/swap/advanced/gasless.md) | [Migration](https://developers.jup.ag/docs/swap/migration/ultra-to-order.md) | [OpenAPI](https://developers.jup.ag/docs/openapi-spec/swap/v2/swap.yaml)
 
@@ -195,7 +214,7 @@ On success, `/execute` returns `{ status: "Success", code: 0, signature, inputAm
 - **Earn endpoints**: `/earn/deposit` (POST), `/earn/withdraw` (POST), `/earn/mint` (POST), `/earn/redeem` (POST), `/earn/deposit-instructions` (POST), `/earn/withdraw-instructions` (POST), `/earn/tokens` (GET), `/earn/positions` (GET), `/earn/earnings` (GET)
 - **Borrow endpoints** (Beta): `/borrow/vaults` (GET), `/borrow/positions` (GET, comma-separated `users`), `/borrow/operate` (POST, unsigned transaction), `/borrow/operate-instructions` (POST, instructions + address lookup tables). All accept optional `market`: `main` (default) or `ethena`.
 - **Borrow `operate`**: One call creates a position, deposits collateral, borrows, repays, or withdraws, driven by signed `colAmount` / `debtAmount` strings in base units (positive = deposit/borrow, negative = withdraw/repay). `positionId: 0` creates a new position NFT (returned as `nftId`). Repay-all / withdraw-all use the `MIN_I128` sentinel. WSOL-collateral vaults require pre-wrapped SOL.
-- **Gotchas**: Recompute account state before each state-changing action. Encode risk checks (health factors, liquidation boundaries) as preconditions. All Earn deposit/withdraw/mint/redeem and Borrow `operate` return base64 unsigned `VersionedTransaction`.
+- **Gotchas**: `/earn/deposit` credits the wallet's jlToken account but does not create it, so a wallet's first deposit fails with `AccountNotInitialized` (3012) until that account exists ([example](./examples/lend.md)). Recompute account state before each state-changing action. Encode risk checks (health factors, liquidation boundaries) as preconditions. All Earn deposit/withdraw/mint/redeem and Borrow `operate` return base64 unsigned `VersionedTransaction`.
 - **For SDK-level integration** with `@jup-ag/lend` and `@jup-ag/lend-read`, use the `jupiter-lend` skill.
 - Refs: [Overview](https://developers.jup.ag/docs/lend/index.md) | [Earn](https://developers.jup.ag/docs/lend/earn.md) | [Borrow API](https://developers.jup.ag/docs/lend/borrow/api.md) | [SDK](https://developers.jup.ag/docs/lend/api-vs-sdk.md) | [OpenAPI (Earn)](https://developers.jup.ag/docs/openapi-spec/lend/lend.yaml) | [OpenAPI (Borrow)](https://developers.jup.ag/docs/openapi-spec/lend/borrow.yaml)
 
