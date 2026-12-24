@@ -68,7 +68,7 @@ const headers: Record<string, string> = {
 };
 
 // Jupiter's transaction landing endpoint: a full Solana RPC whose sendTransaction lands through Jupiter.
-// Send your API key (required in production), no tip. Use it for reads too, or keep your own RPC for reads.
+// It needs your API key and takes no tip. Use it for reads too, or keep your own RPC for reads.
 const connection = new Connection('https://solana.mainnet.jup.ag', {
   commitment: 'confirmed',
   httpHeaders: API_KEY ? { 'x-api-key': API_KEY } : undefined,
@@ -214,7 +214,7 @@ On success, `/execute` returns `{ status: "Success", code: 0, signature, inputAm
 - **Earn endpoints**: `/earn/deposit` (POST), `/earn/withdraw` (POST), `/earn/mint` (POST), `/earn/redeem` (POST), `/earn/deposit-instructions` (POST), `/earn/withdraw-instructions` (POST), `/earn/tokens` (GET), `/earn/positions` (GET), `/earn/earnings` (GET)
 - **Borrow endpoints** (Beta): `/borrow/vaults` (GET), `/borrow/positions` (GET, comma-separated `users`), `/borrow/operate` (POST, unsigned transaction), `/borrow/operate-instructions` (POST, instructions + address lookup tables). All accept optional `market`: `main` (default) or `ethena`.
 - **Borrow `operate`**: One call creates a position, deposits collateral, borrows, repays, or withdraws, driven by signed `colAmount` / `debtAmount` strings in base units (positive = deposit/borrow, negative = withdraw/repay). `positionId: 0` creates a new position NFT (returned as `nftId`). Repay-all / withdraw-all use the `MIN_I128` sentinel. WSOL-collateral vaults require pre-wrapped SOL.
-- **Gotchas**: Recompute account state before each state-changing action. Encode risk checks (health factors, liquidation boundaries) as preconditions. All Earn deposit/withdraw/mint/redeem and Borrow `operate` return base64 unsigned `VersionedTransaction`.
+- **Gotchas**: `/earn/deposit` credits the wallet's jlToken account but does not create it, so a wallet's first deposit fails with `AccountNotInitialized` (3012) until that account exists ([example](./examples/lend.md)). Recompute account state before each state-changing action. Encode risk checks (health factors, liquidation boundaries) as preconditions. All Earn deposit/withdraw/mint/redeem and Borrow `operate` return base64 unsigned `VersionedTransaction`.
 - **For SDK-level integration** with `@jup-ag/lend` and `@jup-ag/lend-read`, use the `jupiter-lend` skill.
 - Refs: [Overview](https://developers.jup.ag/docs/lend/index.md) | [Earn](https://developers.jup.ag/docs/lend/earn.md) | [Borrow API](https://developers.jup.ag/docs/lend/borrow/api.md) | [SDK](https://developers.jup.ag/docs/lend/api-vs-sdk.md) | [OpenAPI (Earn)](https://developers.jup.ag/docs/openapi-spec/lend/lend.yaml) | [OpenAPI (Borrow)](https://developers.jup.ag/docs/openapi-spec/lend/borrow.yaml)
 

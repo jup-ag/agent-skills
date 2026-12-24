@@ -101,6 +101,7 @@ const { ixs: depositIxs } = await getDepositIxs({
   asset: USDC_PUBKEY,
   signer: userPublicKey,
   connection,
+  includeATASetup: true, // creates the jlToken account, which a wallet's first deposit needs
 });
 
 // Withdraw 0.1 USDC (100_000 base units @ 6 decimals)
@@ -286,8 +287,10 @@ import BN from "bn.js";
 
 async function executeFlashloan() {
   // Jupiter's transaction landing endpoint (full RPC, API key, no tip). Any RPC works for building.
+  const apiKey = process.env.JUPITER_API_KEY;
+  if (!apiKey) throw new Error("Set JUPITER_API_KEY");
   const connection = new Connection("https://solana.mainnet.jup.ag", {
-    httpHeaders: { "x-api-key": process.env.JUPITER_API_KEY! },
+    httpHeaders: { "x-api-key": apiKey },
   });
   const signer = new PublicKey("YOUR_WALLET_PUBKEY");
   const asset = new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"); // USDC
@@ -372,7 +375,7 @@ The Jupiter Lend Build Kit offers developer components, powerful utilities, and 
 
 # 7. Complete Working Examples
 
-> Copy-paste-ready scripts. Install dependencies: `npm install @solana/web3.js @solana/spl-token bn.js @jup-ag/lend@^1 @jup-ag/lend-read`. Set `JUPITER_API_KEY`: the scripts send through `https://solana.mainnet.jup.ag`, Jupiter's transaction landing endpoint, which needs an API key and no tip. Vault 1 takes WSOL as collateral and lends USDC.
+> Copy-paste-ready scripts. Install dependencies: `npm install @solana/web3.js @solana/spl-token bn.js @jup-ag/lend@^1 @jup-ag/lend-read`. Set `JUPITER_API_KEY`: the scripts send through `https://solana.mainnet.jup.ag`, Jupiter's transaction landing endpoint, which needs an API key and no tip. Vault 1 takes WSOL as collateral and lends USDC. Opening a new position also costs about 0.014 SOL in rent on top of the collateral.
 
 ### Example 1 — Discover Position and Deposit (Read then Write)
 
@@ -404,10 +407,12 @@ function loadKeypair(keypairPath: string): Keypair {
 
 async function main() {
   const userKeypair = loadKeypair(KEYPAIR_PATH);
+  const apiKey = process.env.JUPITER_API_KEY;
+  if (!apiKey) throw new Error("Set JUPITER_API_KEY");
   // Jupiter's transaction landing endpoint: a full RPC, needs an API key, no tip
   const connection = new Connection("https://solana.mainnet.jup.ag", {
     commitment: "confirmed",
-    httpHeaders: { "x-api-key": process.env.JUPITER_API_KEY! },
+    httpHeaders: { "x-api-key": apiKey },
   });
   const signer = userKeypair.publicKey;
 
@@ -503,7 +508,7 @@ const USDC_MINT = new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 
 const DEPOSIT_AMOUNT = new BN(50_000_000); // 0.05 SOL @ 9 decimals
 const BORROW_AMOUNT = new BN(1_200_000);   // 1.2 USDC @ 6 decimals, must be at least the vault's minimumBorrowing
-const REPAY_BUFFER = new BN(10_000);       // 0.01 USDC held beforehand to cover interest at repayment
+const REPAY_BUFFER = new BN(10_000);       // 0.01 USDC held beforehand to cover interest at repayment; raise it for larger borrows
 
 // 0 opens a new position. To retry only the repay and withdraw, set this to the position ID logged by step 1
 const POSITION_ID = 0;
@@ -555,10 +560,12 @@ async function getUsdcAtaBalance(connection: Connection, owner: PublicKey): Prom
 
 async function main() {
   const userKeypair = loadKeypair(KEYPAIR_PATH);
+  const apiKey = process.env.JUPITER_API_KEY;
+  if (!apiKey) throw new Error("Set JUPITER_API_KEY");
   // Jupiter's transaction landing endpoint: a full RPC, needs an API key, no tip
   const connection = new Connection("https://solana.mainnet.jup.ag", {
     commitment: "confirmed",
-    httpHeaders: { "x-api-key": process.env.JUPITER_API_KEY! },
+    httpHeaders: { "x-api-key": apiKey },
   });
   const signer = userKeypair.publicKey;
 
