@@ -372,7 +372,7 @@ The Jupiter Lend Build Kit offers developer components, powerful utilities, and 
 
 # 7. Complete Working Examples
 
-> Copy-paste-ready scripts. Install dependencies: `npm install @solana/web3.js bn.js @jup-ag/lend@^1 @jup-ag/lend-read`. Set `JUPITER_API_KEY`: the scripts send through `https://solana.mainnet.jup.ag`, Jupiter's transaction landing endpoint, which needs an API key and no tip. Vault 1 takes WSOL as collateral and lends USDC.
+> Copy-paste-ready scripts. Install dependencies: `npm install @solana/web3.js @solana/spl-token bn.js @jup-ag/lend@^1 @jup-ag/lend-read`. Set `JUPITER_API_KEY`: the scripts send through `https://solana.mainnet.jup.ag`, Jupiter's transaction landing endpoint, which needs an API key and no tip. Vault 1 takes WSOL as collateral and lends USDC.
 
 ### Example 1 — Discover Position and Deposit (Read then Write)
 
@@ -479,7 +479,7 @@ main().catch(console.error);
 
 This example creates a position, deposits collateral and borrows in one transaction. A follow-up transaction then repays all the debt and withdraws all the collateral, which closes out the position. `MAX_REPAY_AMOUNT` and `MAX_WITHDRAW_AMOUNT` also cover the interest that accrues between the two transactions; repaying the exact borrowed amount leaves dust below the vault's minimum debt and fails.
 
-Because of that interest, repaying everything takes slightly more USDC than you borrowed (one base unit more after 4 seconds in testing). The script checks that the wallet already holds a small USDC balance before it borrows. If the second transaction still fails, the position stays open with its debt: top up USDC if needed, set `POSITION_ID` to the position ID the script logged, and run it again. It then skips the first transaction and only repays and withdraws.
+Because of that interest, repaying everything takes slightly more USDC than you borrowed (one base unit more after 4 seconds in testing). The script checks that the wallet's USDC associated token account (ATA), which the SDK repays from, already holds a small balance before it borrows. If the second transaction still fails, the position stays open with its debt: top up the USDC ATA if needed, set `POSITION_ID` to the position ID the script logged, and run it again. It then skips the first transaction and only repays and withdraws.
 
 ```typescript
 import {
@@ -491,6 +491,7 @@ import {
   TransactionMessage,
   VersionedTransaction,
 } from "@solana/web3.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import BN from "bn.js";
 import { getOperateIx, MAX_REPAY_AMOUNT, MAX_WITHDRAW_AMOUNT } from "@jup-ag/lend/borrow";
 import fs from "fs";
@@ -543,9 +544,13 @@ async function sendIxs(
   return signature;
 }
 
-async function getUsdcBalance(connection: Connection, owner: PublicKey): Promise<BN> {
-  const { value } = await connection.getParsedTokenAccountsByOwner(owner, { mint: USDC_MINT });
-  return value.reduce((sum, { account }) => sum.add(new BN(account.data.parsed.info.tokenAmount.amount)), new BN(0));
+// getOperateIx borrows into and repays from the signer's USDC associated token account (ATA),
+// so USDC held in any other token account does not count
+async function getUsdcAtaBalance(connection: Connection, owner: PublicKey): Promise<BN> {
+  const ata = getAssociatedTokenAddressSync(USDC_MINT, owner);
+  if (!(await connection.getAccountInfo(ata))) return new BN(0); // no ATA yet
+  const { value } = await connection.getTokenAccountBalance(ata);
+  return new BN(value.amount);
 }
 
 async function main() {
@@ -561,9 +566,9 @@ async function main() {
 
   if (positionId === 0) {
     // Repaying everything costs a little more than BORROW_AMOUNT, so make sure the wallet can cover it
-    const usdcBalance = await getUsdcBalance(connection, signer);
+    const usdcBalance = await getUsdcAtaBalance(connection, signer);
     if (usdcBalance.lt(REPAY_BUFFER)) {
-      throw new Error(`Hold at least ${REPAY_BUFFER} USDC base units before borrowing (wallet has ${usdcBalance})`);
+      throw new Error(`Hold at least ${REPAY_BUFFER} USDC base units in the wallet's USDC ATA before borrowing (it has ${usdcBalance})`);
     }
 
     // 1. Create position + Deposit + Borrow
