@@ -1,20 +1,19 @@
 # Lend: USDC Deposit Example
 
 > **Prerequisites:** This example uses the `jupiterFetch` and `signAndSend` helpers
-> defined in the **Developer Quickstart** section of the main `SKILL.md`.
+> and the `connection` defined in the **Developer Quickstart** section of the main `SKILL.md`.
 > `jupiterFetch` prepends `https://api.jup.ag` to every path and attaches the
-> `x-api-key` header automatically. `signAndSend` deserializes, signs, and submits
-> a base64-encoded `VersionedTransaction`.
+> `x-api-key` header automatically. `signAndSend` deserializes, signs, simulates and sends
+> a base64-encoded `VersionedTransaction` through `https://solana.mainnet.jup.ag`.
 
 ```typescript
-import { Connection, Keypair } from '@solana/web3.js';
+import { Keypair } from '@solana/web3.js';
 import bs58 from 'bs58';
 
-// jupiterFetch<T>(path, init?) is defined in Developer Quickstart (SKILL.md).
-// signAndSend(txBase64, wallet, connection, additionalSigners?) is defined there too.
+// jupiterFetch<T>(path, init?), signAndSend(txBase64, wallet, connection, additionalSigners?)
+// and connection (https://solana.mainnet.jup.ag with your API key) are defined in
+// Developer Quickstart (SKILL.md).
 
-const RPC_URL = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
-const connection = new Connection(RPC_URL);
 const wallet = Keypair.fromSecretKey(bs58.decode(process.env.WALLET_PRIVATE_KEY!));
 
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
@@ -31,7 +30,7 @@ async function depositToLend(amount: number, asset: string) {
     }),
   });
 
-  // 2. Sign and send the returned transaction
+  // 2. Sign, simulate and send the returned transaction
   const signature = await signAndSend(data.transaction, wallet, connection);
 
   // 3. Confirm

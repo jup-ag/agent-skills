@@ -1,6 +1,6 @@
 ---
 name: jupiter-lend
-version: 0.2.0
+version: 0.3.0
 description: Interact with Jupiter Lend Protocol. Read-only SDK (@jup-ag/lend-read) for querying liquidity pools, lending markets (jlTokens), and vaults. Write SDK (@jup-ag/lend) for lending (deposit/withdraw) and vault operations (deposit collateral, borrow, repay, manage positions).
 homepage: https://jup.ag/lend
 metadata:
@@ -285,7 +285,10 @@ import { Connection, PublicKey, TransactionMessage, VersionedTransaction } from 
 import BN from "bn.js";
 
 async function executeFlashloan() {
-  const connection = new Connection("https://api.mainnet-beta.solana.com");
+  // Jupiter's transaction landing endpoint (full RPC, API key, no tip). Any RPC works for building.
+  const connection = new Connection("https://solana.mainnet.jup.ag", {
+    httpHeaders: { "x-api-key": process.env.JUPITER_API_KEY! },
+  });
   const signer = new PublicKey("YOUR_WALLET_PUBKEY");
   const asset = new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"); // USDC
 
@@ -319,7 +322,7 @@ async function executeFlashloan() {
   }).compileToV0Message();
 
   const transaction = new VersionedTransaction(message);
-  // Sign and send...
+  // Sign, then simulateTransaction before sendTransaction: solana.mainnet.jup.ag runs no preflight
 }
 ```
 
@@ -369,7 +372,7 @@ The Jupiter Lend Build Kit offers developer components, powerful utilities, and 
 
 # 7. Complete Working Examples
 
-> Copy-paste-ready scripts. Install dependencies: `npm install @solana/web3.js bn.js @jup-ag/lend @jup-ag/lend-read`
+> Copy-paste-ready scripts. Install dependencies: `npm install @solana/web3.js bn.js @jup-ag/lend@^1 @jup-ag/lend-read`. Set `JUPITER_API_KEY`: the scripts send through `https://solana.mainnet.jup.ag`, Jupiter's transaction landing endpoint, which needs an API key and no tip. Vault 1 takes WSOL as collateral and lends USDC.
 
 ### Example 1 — Discover Position and Deposit (Read then Write)
 
@@ -390,10 +393,9 @@ import fs from "fs";
 import path from "path";
 
 const KEYPAIR_PATH = "/path/to/your/keypair.json";
-const RPC_URL = "https://api.mainnet-beta.solana.com";
 const VAULT_ID = 1;
 
-const DEPOSIT_AMOUNT = new BN(1_000_000); // 1 USDC @ 6 decimals
+const DEPOSIT_AMOUNT = new BN(10_000_000); // 0.01 SOL @ 9 decimals (vault 1 collateral is WSOL)
 
 function loadKeypair(keypairPath: string): Keypair {
   const fullPath = path.resolve(keypairPath);
@@ -403,7 +405,11 @@ function loadKeypair(keypairPath: string): Keypair {
 
 async function main() {
   const userKeypair = loadKeypair(KEYPAIR_PATH);
-  const connection = new Connection(RPC_URL, { commitment: "confirmed" });
+  // Jupiter's transaction landing endpoint: a full RPC, needs an API key, no tip
+  const connection = new Connection("https://solana.mainnet.jup.ag", {
+    commitment: "confirmed",
+    httpHeaders: { "x-api-key": process.env.JUPITER_API_KEY! },
+  });
   const signer = userKeypair.publicKey;
 
   // 1. Read Data: Find existing user positions for the vault
@@ -430,6 +436,7 @@ async function main() {
     debtAmount: new BN(0), // Deposit only
     connection,
     signer,
+    includeWrapSol: true, // wraps the native SOL being deposited into WSOL first
   });
 
   if (!ixs?.length) throw new Error("No instructions returned.");
@@ -442,15 +449,17 @@ async function main() {
     instructions: ixs,
   }).compileToV0Message(addressLookupTableAccounts ?? []);
 
-  // 4. Sign and Send
+  // 4. Sign, Simulate and Send
   const transaction = new VersionedTransaction(message);
   transaction.sign([userKeypair]);
 
-  const signature = await connection.sendTransaction(transaction, {
-    skipPreflight: false,
-    maxRetries: 3,
-    preflightCommitment: "confirmed",
-  });
+  // solana.mainnet.jup.ag runs no preflight: simulate first, or a failing transaction lands and pays its fee
+  const sim = await connection.simulateTransaction(transaction);
+  if (sim.value.err) {
+    throw new Error(`Simulation failed: ${JSON.stringify(sim.value.err)}\n${sim.value.logs?.join("\n")}`);
+  }
+
+  const signature = await connection.sendRawTransaction(transaction.serialize());
 
   await connection.confirmTransaction({ signature, ...latestBlockhash }, "confirmed");
 
@@ -465,30 +474,29 @@ main().catch(console.error);
 
 ---
 
-### Example 2 — Combined Operations (Deposit, Borrow, Repay, Withdraw)
+### Example 2 — Borrow, Then Repay and Withdraw Everything
 
-This example demonstrates how to create a position, deposit collateral, and borrow debt in a single transaction. Then, it repays the debt and withdraws the collateral using the exact same `getOperateIx` function in a follow-up transaction. It also shows the critical step of **deduplicating Address Lookup Tables (ALTs)** when merging multiple instruction sets.
+This example creates a position, deposits collateral and borrows in one transaction. A follow-up transaction then repays all the debt and withdraws all the collateral, which closes out the position. `MAX_REPAY_AMOUNT` and `MAX_WITHDRAW_AMOUNT` also cover the interest that accrues between the two transactions; repaying the exact borrowed amount leaves dust below the vault's minimum debt and fails.
 
 ```typescript
 import {
+  AddressLookupTableAccount,
   Connection,
   Keypair,
+  TransactionInstruction,
   TransactionMessage,
   VersionedTransaction,
 } from "@solana/web3.js";
 import BN from "bn.js";
-import { getOperateIx } from "@jup-ag/lend/borrow";
+import { getOperateIx, MAX_REPAY_AMOUNT, MAX_WITHDRAW_AMOUNT } from "@jup-ag/lend/borrow";
 import fs from "fs";
 import path from "path";
 
 const KEYPAIR_PATH = "/path/to/your/keypair.json";
-const RPC_URL = "https://api.mainnet-beta.solana.com";
-const VAULT_ID = 1;
+const VAULT_ID = 1; // WSOL collateral, USDC debt
 
-const DEPOSIT_AMOUNT = new BN(1_000_000);  // 1 USDC @ 6 decimals
-const BORROW_AMOUNT = new BN(500_000);    // 0.5 USDC @ 6 decimals
-const REPAY_AMOUNT = new BN(100_000);     // 0.1 USDC @ 6 decimals
-const WITHDRAW_AMOUNT = new BN(200_000);  // 0.2 USDC @ 6 decimals
+const DEPOSIT_AMOUNT = new BN(50_000_000); // 0.05 SOL @ 9 decimals
+const BORROW_AMOUNT = new BN(1_200_000);   // 1.2 USDC @ 6 decimals, must be at least the vault's minimumBorrowing
 
 function loadKeypair(keypairPath: string): Keypair {
   const fullPath = path.resolve(keypairPath);
@@ -496,74 +504,77 @@ function loadKeypair(keypairPath: string): Keypair {
   return Keypair.fromSecretKey(new Uint8Array(secret));
 }
 
+// Build, simulate, send and confirm one transaction
+async function sendIxs(
+  connection: Connection,
+  payer: Keypair,
+  ixs: TransactionInstruction[],
+  alts: AddressLookupTableAccount[],
+): Promise<string> {
+  if (!ixs.length) throw new Error("No instructions returned.");
+  const latestBlockhash = await connection.getLatestBlockhash();
+  const message = new TransactionMessage({
+    payerKey: payer.publicKey,
+    recentBlockhash: latestBlockhash.blockhash,
+    instructions: ixs,
+  }).compileToV0Message(alts);
+
+  const transaction = new VersionedTransaction(message);
+  transaction.sign([payer]);
+
+  // solana.mainnet.jup.ag runs no preflight: simulate first, or a failing transaction lands and pays its fee
+  const sim = await connection.simulateTransaction(transaction);
+  if (sim.value.err) {
+    throw new Error(`Simulation failed: ${JSON.stringify(sim.value.err)}\n${sim.value.logs?.join("\n")}`);
+  }
+
+  const signature = await connection.sendRawTransaction(transaction.serialize());
+  const { value } = await connection.confirmTransaction({ signature, ...latestBlockhash }, "confirmed");
+  if (value.err) throw new Error(`Transaction ${signature} failed: ${JSON.stringify(value.err)}`);
+  return signature;
+}
+
 async function main() {
   const userKeypair = loadKeypair(KEYPAIR_PATH);
-  const connection = new Connection(RPC_URL, { commitment: "confirmed" });
+  // Jupiter's transaction landing endpoint: a full RPC, needs an API key, no tip
+  const connection = new Connection("https://solana.mainnet.jup.ag", {
+    commitment: "confirmed",
+    httpHeaders: { "x-api-key": process.env.JUPITER_API_KEY! },
+  });
   const signer = userKeypair.publicKey;
 
   // 1. Create position + Deposit + Borrow
-  const { ixs: depositBorrowIxs, addressLookupTableAccounts: depositBorrowAlts, positionId } = await getOperateIx({
+  const open = await getOperateIx({
     vaultId: VAULT_ID,
-    positionId: 0,
+    positionId: 0, // 0 = create a new position
     colAmount: DEPOSIT_AMOUNT,
     debtAmount: BORROW_AMOUNT,
     connection,
     signer,
+    includeWrapSol: true,   // wrap the SOL collateral
+    includeATASetup: true,  // create the USDC token account if it doesn't exist
   });
+  const openSig = await sendIxs(connection, userKeypair, open.ixs, open.addressLookupTableAccounts ?? []);
+  console.log(`Position ${open.nftId} opened: ${openSig}`);
 
-  // 2. Repay + Withdraw
-  const repayWithdrawResult = await getOperateIx({
+  // 2. Repay all debt + Withdraw all collateral (returned as native SOL)
+  const close = await getOperateIx({
     vaultId: VAULT_ID,
-    positionId: positionId!,
-    colAmount: WITHDRAW_AMOUNT.neg(),
-    debtAmount: REPAY_AMOUNT.neg(),
+    positionId: open.nftId,
+    colAmount: MAX_WITHDRAW_AMOUNT,
+    debtAmount: MAX_REPAY_AMOUNT,
     connection,
     signer,
+    includeWrapSol: true,
   });
-
-  // Merge instructions
-  const allIxs = [...(depositBorrowIxs ?? []), ...(repayWithdrawResult.ixs ?? [])];
-
-  // Merge and Deduplicate Address Lookup Tables (ALTs)
-  const allAlts = [
-    ...(depositBorrowAlts ?? []),
-    ...(repayWithdrawResult.addressLookupTableAccounts ?? []),
-  ];
-  const seenKeys = new Set<string>();
-  const mergedAlts = allAlts.filter((alt) => {
-    const k = alt.key.toString();
-    if (seenKeys.has(k)) return false;
-    seenKeys.add(k);
-    return true;
-  });
-
-  if (!allIxs.length) throw new Error("No instructions returned.");
-
-  // Build the V0 Transaction Message
-  const latestBlockhash = await connection.getLatestBlockhash();
-  const message = new TransactionMessage({
-    payerKey: signer,
-    recentBlockhash: latestBlockhash.blockhash,
-    instructions: allIxs,
-  }).compileToV0Message(mergedAlts);
-
-  // Sign and Send
-  const transaction = new VersionedTransaction(message);
-  transaction.sign([userKeypair]);
-
-  const signature = await connection.sendTransaction(transaction, {
-    skipPreflight: false,
-    maxRetries: 3,
-    preflightCommitment: "confirmed",
-  });
-
-  await connection.confirmTransaction({ signature, ...latestBlockhash }, "confirmed");
-
-  console.log("Combined operate successful! Signature:", signature);
+  const closeSig = await sendIxs(connection, userKeypair, close.ixs, close.addressLookupTableAccounts ?? []);
+  console.log(`Position ${open.nftId} repaid and withdrawn: ${closeSig}`);
 }
 
 main().catch(console.error);
 ```
+
+To merge instruction sets from several SDK calls into one transaction, pass the union of their `addressLookupTableAccounts` to `compileToV0Message`, deduplicated by `alt.key`.
 
 ---
 
