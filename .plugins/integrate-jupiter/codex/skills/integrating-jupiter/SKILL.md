@@ -68,10 +68,10 @@ const headers: Record<string, string> = {
 };
 
 // Jupiter's transaction landing endpoint: a full Solana RPC whose sendTransaction lands through Jupiter.
-// Needs an API key, no tip. Use it for reads too, or keep your own RPC for reads.
+// Send your API key (required in production), no tip. Use it for reads too, or keep your own RPC for reads.
 const connection = new Connection('https://solana.mainnet.jup.ag', {
   commitment: 'confirmed',
-  httpHeaders: { 'x-api-key': API_KEY! },
+  httpHeaders: API_KEY ? { 'x-api-key': API_KEY } : undefined,
 });
 
 async function jupiterFetch<T>(path: string, init?: RequestInit): Promise<T> {

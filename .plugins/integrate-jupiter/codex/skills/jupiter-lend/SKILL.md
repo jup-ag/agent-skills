@@ -281,7 +281,7 @@ The `@jup-ag/lend` SDK provides simple helper functions to retrieve the instruct
 
 ```typescript
 import { getFlashloanIx } from "@jup-ag/lend/flashloan";
-import { Connection, PublicKey, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
+import { Connection, PublicKey, TransactionInstruction, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
 import BN from "bn.js";
 
 async function executeFlashloan() {
@@ -303,7 +303,7 @@ async function executeFlashloan() {
   });
 
   // 2. Define your custom instructions that utilize the borrowed funds
-  const myCustomArbitrageInstructions = [
+  const myCustomArbitrageInstructions: TransactionInstruction[] = [
     // ... your instructions here
   ];
 
@@ -382,7 +382,6 @@ This example demonstrates how to use the read-only SDK (`@jup-ag/lend-read`) to 
 import {
   Connection,
   Keypair,
-  PublicKey,
   TransactionMessage,
   VersionedTransaction,
 } from "@solana/web3.js";
@@ -461,7 +460,9 @@ async function main() {
 
   const signature = await connection.sendRawTransaction(transaction.serialize());
 
-  await connection.confirmTransaction({ signature, ...latestBlockhash }, "confirmed");
+  // A transaction can pass simulation and still fail onchain, so check the confirmation too
+  const { value } = await connection.confirmTransaction({ signature, ...latestBlockhash }, "confirmed");
+  if (value.err) throw new Error(`Transaction ${signature} failed: ${JSON.stringify(value.err)}`);
 
   console.log(`Deposit successful! Signature: ${signature}`);
   if (targetPositionId === 0) {
@@ -478,11 +479,14 @@ main().catch(console.error);
 
 This example creates a position, deposits collateral and borrows in one transaction. A follow-up transaction then repays all the debt and withdraws all the collateral, which closes out the position. `MAX_REPAY_AMOUNT` and `MAX_WITHDRAW_AMOUNT` also cover the interest that accrues between the two transactions; repaying the exact borrowed amount leaves dust below the vault's minimum debt and fails.
 
+Because of that interest, repaying everything takes slightly more USDC than you borrowed (one base unit more after 4 seconds in testing). The script checks that the wallet already holds a small USDC balance before it borrows. If the second transaction still fails, the position stays open with its debt: top up USDC if needed, set `POSITION_ID` to the position ID the script logged, and run it again. It then skips the first transaction and only repays and withdraws.
+
 ```typescript
 import {
   AddressLookupTableAccount,
   Connection,
   Keypair,
+  PublicKey,
   TransactionInstruction,
   TransactionMessage,
   VersionedTransaction,
@@ -494,9 +498,14 @@ import path from "path";
 
 const KEYPAIR_PATH = "/path/to/your/keypair.json";
 const VAULT_ID = 1; // WSOL collateral, USDC debt
+const USDC_MINT = new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 
 const DEPOSIT_AMOUNT = new BN(50_000_000); // 0.05 SOL @ 9 decimals
 const BORROW_AMOUNT = new BN(1_200_000);   // 1.2 USDC @ 6 decimals, must be at least the vault's minimumBorrowing
+const REPAY_BUFFER = new BN(10_000);       // 0.01 USDC held beforehand to cover interest at repayment
+
+// 0 opens a new position. To retry only the repay and withdraw, set this to the position ID logged by step 1
+const POSITION_ID = 0;
 
 function loadKeypair(keypairPath: string): Keypair {
   const fullPath = path.resolve(keypairPath);
@@ -534,6 +543,11 @@ async function sendIxs(
   return signature;
 }
 
+async function getUsdcBalance(connection: Connection, owner: PublicKey): Promise<BN> {
+  const { value } = await connection.getParsedTokenAccountsByOwner(owner, { mint: USDC_MINT });
+  return value.reduce((sum, { account }) => sum.add(new BN(account.data.parsed.info.tokenAmount.amount)), new BN(0));
+}
+
 async function main() {
   const userKeypair = loadKeypair(KEYPAIR_PATH);
   // Jupiter's transaction landing endpoint: a full RPC, needs an API key, no tip
@@ -543,24 +557,35 @@ async function main() {
   });
   const signer = userKeypair.publicKey;
 
-  // 1. Create position + Deposit + Borrow
-  const open = await getOperateIx({
-    vaultId: VAULT_ID,
-    positionId: 0, // 0 = create a new position
-    colAmount: DEPOSIT_AMOUNT,
-    debtAmount: BORROW_AMOUNT,
-    connection,
-    signer,
-    includeWrapSol: true,   // wrap the SOL collateral
-    includeATASetup: true,  // create the USDC token account if it doesn't exist
-  });
-  const openSig = await sendIxs(connection, userKeypair, open.ixs, open.addressLookupTableAccounts ?? []);
-  console.log(`Position ${open.nftId} opened: ${openSig}`);
+  let positionId = POSITION_ID;
+
+  if (positionId === 0) {
+    // Repaying everything costs a little more than BORROW_AMOUNT, so make sure the wallet can cover it
+    const usdcBalance = await getUsdcBalance(connection, signer);
+    if (usdcBalance.lt(REPAY_BUFFER)) {
+      throw new Error(`Hold at least ${REPAY_BUFFER} USDC base units before borrowing (wallet has ${usdcBalance})`);
+    }
+
+    // 1. Create position + Deposit + Borrow
+    const open = await getOperateIx({
+      vaultId: VAULT_ID,
+      positionId: 0, // 0 = create a new position
+      colAmount: DEPOSIT_AMOUNT,
+      debtAmount: BORROW_AMOUNT,
+      connection,
+      signer,
+      includeWrapSol: true,   // wrap the SOL collateral
+      includeATASetup: true,  // create the USDC token account if it doesn't exist
+    });
+    const openSig = await sendIxs(connection, userKeypair, open.ixs, open.addressLookupTableAccounts ?? []);
+    positionId = open.nftId;
+    console.log(`Position ${positionId} opened: ${openSig}`);
+  }
 
   // 2. Repay all debt + Withdraw all collateral (returned as native SOL)
   const close = await getOperateIx({
     vaultId: VAULT_ID,
-    positionId: open.nftId,
+    positionId,
     colAmount: MAX_WITHDRAW_AMOUNT,
     debtAmount: MAX_REPAY_AMOUNT,
     connection,
@@ -568,7 +593,7 @@ async function main() {
     includeWrapSol: true,
   });
   const closeSig = await sendIxs(connection, userKeypair, close.ixs, close.addressLookupTableAccounts ?? []);
-  console.log(`Position ${open.nftId} repaid and withdrawn: ${closeSig}`);
+  console.log(`Position ${positionId} repaid and withdrawn: ${closeSig}`);
 }
 
 main().catch(console.error);
